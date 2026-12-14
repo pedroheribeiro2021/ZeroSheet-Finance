@@ -314,15 +314,29 @@ export function getWeeksRemainingInCycle(
  * Semana já FECHADA (índice menor que o atual) usa o congelado — o
  * "sobrou/faltou" dela é veredito de um período que já passou, e não deve
  * ficar mudando toda vez que uma fatura de dias depois é lançada.
+ *
+ * Dupla contagem (corrigida em 2026-12-14): o recalculado vem do saldo do
+ * mês, e o saldo JÁ caiu com a leitura da fatura que contém o gasto desta
+ * mesma semana. Como o `diff` subtrai `spent` de novo, o gasto da semana
+ * pesava duas vezes (uma ÷ semanas restantes, outra inteira). Por isso o
+ * gasto da semana em curso volta para o saldo antes de dividir:
+ * recalculado + gasto ÷ semanas restantes. Caso real (dez/2026, semana 2,
+ * 4 restantes): recalculado 430,87, gasto 459,55 → tela dizia −28,68; certo
+ * é 430,87 + 114,89 − 459,55 = +86,21.
  */
 export function budgetForWeekDiff(
   weekIndex: number,
   currentWeekIndex: number | null,
   frozenBudget: number | null,
   recalculatedBudget: number,
+  /** Gasto já contado na semana em curso (o mesmo `spent` do `diff`). */
+  currentWeekSpent = 0,
+  /** Semanas pelas quais o saldo foi dividido (`getWeeksRemainingInCycle`). */
+  weeksRemaining = 1,
 ): number {
   if (currentWeekIndex != null && weekIndex === currentWeekIndex) {
-    return recalculatedBudget;
+    const spent = currentWeekSpent > 0 ? currentWeekSpent : 0;
+    return toCurrency(recalculatedBudget + spent / Math.max(1, weeksRemaining));
   }
 
   return frozenBudget ?? recalculatedBudget;

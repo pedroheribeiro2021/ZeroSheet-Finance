@@ -45,6 +45,23 @@ as entradas com um reembolso que não existiu.
   merge** (o insert passa a mandar a coluna).
 - Testes: `tests/engine/paga-com-reserva.test.ts` (5 casos).
 
+## Feitos em 2026-12-14 — Restante da semana sem dupla contagem
+
+- [x] **Bug (2026-12-14) — "Restante" da semana em curso desconta o
+      gasto da semana duas vezes.** `budgetForWeekDiff` usa o recalculado
+      (`summary.weeklyBudget` = saldo do mês ÷ semanas restantes), e o saldo já
+      caiu com a leitura da fatura da própria semana; depois `week.spent` é
+      subtraído de novo. Caso real (dez/2026, C6, fecha dia 4, semana 2 =
+      11–17/12, 4 semanas restantes): congelado 548,26 (saldo 2.193,04 em
+      11/12); recalculado 430,87 (saldo 1.723,48 em 14/12, queda de 469,56
+      com a fatura de 570,92 → 1.290,46); gasto livre 459,55 → tela mostra
+      −28,68. Sem a dupla contagem: (1.723,48 + 459,55) ÷ 4 − 459,55 ≈ +86,21.
+      Correção: `budgetForWeekDiff` recebe o gasto da semana e as semanas
+      restantes e, na semana em curso, usa recalculado + gasto ÷ semanas
+      restantes; o "(recalculado hoje)" da tela mostra esse mesmo valor.
+      Teste com o caso real em `tests/engine/budget-for-week-diff.test.ts`
+      (branch `fix/restante-semana-dupla-contagem`).
+
 ## Feitos em 2026-10-13 — Despesa reembolsável + categorias do usuário
 
 **Despesa reembolsável fora do gasto livre.** Caso real: seguro do carro
