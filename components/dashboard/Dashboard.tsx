@@ -1410,13 +1410,24 @@ export default function Dashboard() {
                 // muda depois disso (`budgetForWeekDiff` em `core/engine/weekly.ts`).
                 // Semana já fechada continua usando o congelado, de propósito:
                 // o veredito dela não deve mudar com fatura de dias depois.
-                const diff =
-                  budgetForWeekDiff(
-                    week.index,
-                    currentWeekIndex,
-                    frozenBudget,
-                    summary.weeklyBudget,
-                  ) - week.spent;
+                // O gasto da semana em curso volta para o saldo antes de
+                // dividir — o saldo já caiu com ele, e o `diff` o subtrai de
+                // novo (dupla contagem corrigida em 2026-12-14).
+                const diffBudget = budgetForWeekDiff(
+                  week.index,
+                  currentWeekIndex,
+                  frozenBudget,
+                  summary.weeklyBudget,
+                  week.spent,
+                  weeksRemaining,
+                );
+                const diff = diffBudget - week.spent;
+                // Semana em curso mostra o mesmo orçamento usado no `diff`,
+                // senão "recalculado − gasto" na tela não bate com o restante.
+                const recalculatedShown =
+                  week.index === currentWeekIndex
+                    ? diffBudget
+                    : summary.weeklyBudget;
 
                 // `cycleRange.start` (já resolvido pra competência exibida,
                 // não "hoje") garante que as datas de cada semana batem com
@@ -1450,9 +1461,9 @@ export default function Dashboard() {
                         Orçamento inicial: {formatCurrency(initialBudget)}
                       </span>
                       {frozenBudget != null &&
-                        Math.abs(frozenBudget - summary.weeklyBudget) > 0.004 && (
+                        Math.abs(frozenBudget - recalculatedShown) > 0.004 && (
                           <span className="text-zinc-500 text-xs italic">
-                            (recalculado hoje: {formatCurrency(summary.weeklyBudget)})
+                            (recalculado hoje: {formatCurrency(recalculatedShown)})
                           </span>
                         )}
                       {entry?.hasReading ? (
