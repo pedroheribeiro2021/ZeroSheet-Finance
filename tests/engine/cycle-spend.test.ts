@@ -472,3 +472,85 @@ describe('calculateCycleSpend — despesa reembolsável', () => {
     expect(result.totalApplied).toBe(0);
   });
 });
+
+describe('calculateCycleSpend — parcela de compra feita durante o ciclo', () => {
+  // Caso real (dez/2026, C6 fecha dia 4): ciclo 04/12–03/01, 5 semanas.
+  // "Mentoria" 12× 299,75 comprada e lançada em 17/12, junto com o aluguel
+  // reembolsável de 4.800 — leitura de 17/12 pulou de 1.290,46 para 6.574,86.
+  const cicloDezembro = {
+    start: new Date(2026, 11, 4),
+    end: new Date(2027, 0, 3),
+  };
+  const readings = [
+    { amount: 32.72, read_at: '2026-12-04T14:56:44Z' },
+    { amount: 467, read_at: '2026-12-08T11:33:15Z' },
+    { amount: 570.92, read_at: '2026-12-10T15:07:17Z' },
+    { amount: 588.78, read_at: '2026-12-11T14:19:49Z' },
+    { amount: 1290.46, read_at: '2026-12-14T20:15:54Z' },
+    { amount: 6574.86, read_at: '2026-12-17T20:46:16Z' },
+  ];
+  const outras: CycleCharge[] = [
+    { label: 'Claude', amount: 110, kind: 'subscription', day: 16 },
+    { label: 'Google One', amount: 9.99, kind: 'subscription', day: 13 },
+    { label: 'Amazon', amount: 19.9, kind: 'subscription', day: 5 },
+    { label: 'Smart Nutri', amount: 13.52, kind: 'subscription', day: 4 },
+    { label: 'mercado', amount: 19.99, kind: 'provision', date: new Date(2026, 11, 2) },
+    { label: 'mercado', amount: 180, kind: 'provision', date: new Date(2026, 11, 8) },
+    { label: 'mercado', amount: 150, kind: 'provision', date: new Date(2026, 11, 14) },
+    { label: 'gasolina', amount: 100, kind: 'provision', date: new Date(2026, 11, 14) },
+    {
+      label: 'Pirenópolis',
+      amount: 4800,
+      kind: 'reimbursable',
+      date: new Date(2026, 11, 17, 17, 37),
+    },
+  ];
+
+  const calc = (mentoria: CycleCharge) =>
+    calculateCycleSpend({
+      cycle: cicloDezembro,
+      totalWeeks: 5,
+      readings,
+      charges: [...outras, mentoria],
+      startsAtZero: true,
+    });
+
+  it('com data, a parcela é descontada na semana em que entrou na fatura', () => {
+    const r = calc({
+      label: 'Mentoria',
+      amount: 299.75,
+      kind: 'installment',
+      date: new Date(2026, 11, 17, 17, 44),
+    });
+
+    expect(r.weeks[0].spent).toBe(337.51);
+    expect(r.weeks[1].spent).toBe(534.2);
+    expect(r.totalUnapplied).toBe(0);
+  });
+
+  it('sem data, segue na virada (compra antiga) — o comportamento que errava aqui', () => {
+    const r = calc({ label: 'Mentoria', amount: 299.75, kind: 'installment' });
+
+    expect(r.weeks[0].spent).toBe(37.76);
+    expect(r.weeks[1].spent).toBe(833.95);
+  });
+
+  it('parcela nova sem leitura depois da compra ainda não é descontada', () => {
+    const r = calculateCycleSpend({
+      cycle: cicloDezembro,
+      totalWeeks: 5,
+      readings: readings.slice(0, 5),
+      charges: [
+        {
+          label: 'Mentoria',
+          amount: 299.75,
+          kind: 'installment',
+          date: new Date(2026, 11, 17),
+        },
+      ],
+      startsAtZero: true,
+    });
+
+    expect(r.totalApplied).toBe(0);
+  });
+});

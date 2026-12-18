@@ -25,6 +25,12 @@ import { toCurrency } from '../utils/number';
  *    aconteceu uma vez e o banco fatiou. Cada parcela é uma linha que já nasce
  *    com a fatura, sem dia próprio. O `billing_day` cadastrado não descreve
  *    isso — no C6 uma parcela de "dia 20" apareceu na fatura no dia da virada.
+ *    Exceção: a 1ª parcela de uma compra feita DURANTE o ciclo. Ela não estava
+ *    na virada — entra na fatura no dia da compra, então segue a regra 5 (a
+ *    primeira leitura a partir da data). Quem chama sinaliza isso passando
+ *    `date` na parcela. Sem essa exceção, a "Mentoria" 12× de 17/12 foi
+ *    descontada da semana 1 (onde nunca esteve) e contada como gasto livre na
+ *    semana 2, onde de fato entrou.
  *
  * 3. **Assinatura entra no dia da renovação**, resolvido DENTRO do ciclo. O
  *    ciclo atravessa a virada do mês (04/08–03/09), então uma assinatura de dia
@@ -77,7 +83,9 @@ export type CycleCharge = {
    */
   day?: number | null;
   /**
-   * Data da compra real, para `provision` e `reimbursable` — quando o gasto de uma
+   * Data da compra real, para `provision` e `reimbursable` — e para
+   * `installment` quando é a 1ª parcela de compra feita durante o ciclo (sem
+   * `date`, parcela entra na virada). Para `provision`: quando o gasto de uma
    * categoria já orçada (ex.: Gasolina, Mercado) foi lançado no cartão. Sem
    * dia fixo como assinatura nem virada única como parcela: é o dia em que o
    * usuário de fato gastou.
@@ -295,15 +303,16 @@ export function calculateCycleSpend(input: CycleSpendInput): CycleSpend {
 
     let when: Date | null;
 
-    if (charge.kind === 'installment') {
+    if (charge.kind === 'installment' && !charge.date) {
       // Regra 2: parcela nasce com a fatura.
       when = input.cycle.start;
     } else if (charge.kind === 'provision') {
       // Categoria provisionada: não tem dia fixo, vale a data real da compra.
       if (!charge.date) continue;
       when = charge.date;
-    } else if (charge.kind === 'reimbursable') {
-      // Regra 5: entra na primeira leitura do dia da compra em diante.
+    } else if (charge.kind === 'reimbursable' || charge.kind === 'installment') {
+      // Regra 5 (e parcela de compra nova, exceção da regra 2): entra na
+      // primeira leitura do dia da compra em diante.
       if (!charge.date) continue;
       const day = startOfDay(charge.date).getTime();
       const index = sorted.findIndex(
