@@ -642,11 +642,23 @@ export default function Dashboard() {
             })),
           ...installmentsDB
             .filter((i) => i.card_id === primary.id)
-            .map((i) => ({
-              label: i.description,
-              amount: Number(i.installment_amount),
-              kind: 'installment' as const,
-            })),
+            .map((i) => {
+              // 1ª parcela de compra feita DENTRO deste ciclo: não estava na
+              // virada, entra na leitura seguinte à compra (ver regra 2 em
+              // cycleSpend). Parcela de compra antiga segue na virada.
+              const createdAt = i.created_at ? new Date(i.created_at) : null;
+              const boughtThisCycle =
+                i.start_month_id === month.id &&
+                !!createdAt &&
+                createdAt.getTime() > cycleRangeForPrimary.start.getTime();
+
+              return {
+                label: i.description,
+                amount: Number(i.installment_amount),
+                kind: 'installment' as const,
+                date: boughtThisCycle ? createdAt : null,
+              };
+            }),
           ...provisionCharges,
           // Compra no cartão que vai ser reembolsada: o reembolso (entrada) já
           // anula o valor no saldo do mês, então ela não é gasto livre. Paga com

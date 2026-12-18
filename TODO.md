@@ -1,6 +1,6 @@
 # TODO — Zerosheet
 
-Atualizado em 2026-10-13. Checkbox marcado = já implementado (commit/PR
+Atualizado em 2026-12-17. Checkbox marcado = já implementado (commit/PR
 indicado entre parênteses). Itens novos vão sempre no topo da seção
 "Pendentes" da categoria correta.
 
@@ -14,6 +14,22 @@ indicado entre parênteses). Itens novos vão sempre no topo da seção
       há seletor de ordenação (entradas primeiro/recentes/valor/categoria).
 - [ ] Permitir "apagar" uma categoria própria do seletor — hoje ela some só
       recategorizando os lançamentos que a usam (ver 2026-10-13).
+
+## Feitos em 2026-12-17 — Parcela de compra nova descontada na semana certa
+
+Bug achado conferindo dez/2026: a "Mentoria" (12× R$ 299,75, C6) comprada e
+lançada em 17/12 foi descontada da semana 1 (onde nunca esteve) e contada como
+gasto livre na semana 2 — gasto da semana 2 aparecia R$ 833,95 em vez de
+R$ 534,20 (orçamento R$ 384,77). O saldo do mês estava certo; o erro era só a
+semana. Causa: `calculateCycleSpend` punha toda parcela na virada do ciclo.
+
+- [x] `core/engine/cycleSpend.ts`: parcela com `date` segue a regra da
+      reembolsável (primeira leitura a partir da data); sem `date`, virada.
+- [x] `Dashboard.tsx`: passa `date` só quando `start_month_id` = competência
+      exibida e o parcelamento foi criado depois do início do ciclo.
+- [x] Testes com o caso real de dezembro em `tests/engine/cycle-spend.test.ts`.
+- Limite conhecido: parcelamento cadastrado dias depois da compra entra na
+  leitura seguinte ao cadastro, não à compra (não há data de compra no banco).
 
 ## Feitos em 2026-11-07 — Card "A cobrir com a reserva" no dashboard
 
